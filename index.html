@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Catat Duit</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 font-sans p-4 min-h-screen flex flex-col items-center justify-center">
+
+    <div class="bg-white p-6 rounded-2xl shadow-lg w-full max-w-md">
+        <h2 class="text-2xl font-bold text-center text-gray-800 mb-6">💰 Catatan Keuangan</h2>
+        
+        <form id="financeForm" class="space-y-4">
+            <div>
+                <label class="block text-sm font-semibold text-gray-700 mb-1">Tipe Transaksi</label>
+                <div class="grid grid-cols-2 gap-2">
+                    <label class="flex items-center justify-center border rounded-lg p-3 cursor-pointer bg-green-50 border-green-500 text-green-700 font-medium has-[:checked]:ring-2 has-[:checked]:ring-green-500">
+                        <input type="radio" name="tipe" value="pemasukan" class="hidden" checked> 📈 Pemasukan
+                    </label>
+                    <label class="flex items-center justify-center border rounded-lg p-3 cursor-pointer bg-red-50 border-gray-200 text-red-700 font-medium has-[:checked]:ring-2 has-[:checked]:ring-red-500">
+                        <input type="radio" name="tipe" value="pengeluaran" class="hidden"> 📉 Pengeluaran
+                    </label>
+                </div>
+            </div>
+
+            <div>
+                <label for="nominal" class="block text-sm font-semibold text-gray-700 mb-1">Nominal (Rp)</label>
+                <input type="number" id="nominal" name="nominal" required placeholder="Contoh: 50000"
+                    class="w-full border border-gray-300 rounded-lg p-3 text-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+
+            <div>
+                <label for="keterangan" class="block text-sm font-semibold text-gray-700 mb-1">Keterangan</label>
+                <input type="text" id="keterangan" name="keterangan" required placeholder="Contoh: Makan siang / Gaji harian"
+                    class="w-full border border-gray-300 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+
+            <button type="submit" id="btnSimpan"
+                class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-lg shadow transition duration-200">
+                🚀 Simpan Transaksi
+            </button>
+        </form>
+        
+        <p id="statusMessage" class="mt-4 text-center text-sm font-medium hidden"></p>
+    </div>
+
+    <script>
+        // https://sheetdb.io/api/v1/f7bhxftv5vag9
+        const SHEETDB_API_URL = "https://sheetdb.io/api/v1/f7bhxftv5vag9";
+
+        const form = document.getElementById('financeForm');
+        const btnSimpan = document.getElementById('btnSimpan');
+        const statusMessage = document.getElementById('statusMessage');
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            // Ubah tombol jadi loading
+            btnSimpan.disabled = true;
+            btnSimpan.innerText = "⏳ Menyimpan...";
+            statusMessage.classList.add('hidden');
+
+            // Ambil data dari form
+            const formData = new FormData(form);
+            const dataTipe = formData.get('tipe');
+            const dataNominal = formData.get('nominal');
+            const dataKeterangan = formData.get('keterangan');
+            
+            // Ambil tanggal hari ini (Format: YYYY-MM-DD HH:MM)
+            const sekarang = new Date();
+            const tanggalFormatted = sekarang.toISOString().split('T')[0] + ' ' + sekarang.toTimeString().split(' ')[0].substring(0,5);
+
+            // Susun data sesuai header di Google Sheets
+            const payload = {
+                data: [
+                    {
+                        tanggal: tanggalFormatted,
+                        tipe: dataTipe,
+                        nominal: Number(dataNominal),
+                        keterangan: dataKeterangan
+                    }
+                ]
+            };
+
+            try {
+                // Kirim data ke Google Sheets via SheetDB
+                const response = await fetch(SHEETDB_API_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                if (response.ok) {
+                    showStatus("✅ Berhasil disimpan ke Excel/Sheets!", "text-green-600");
+                    form.reset(); // Reset form jadi kosong lagi
+                } else {
+                    showStatus("❌ Gagal menyimpan data.", "text-red-600");
+                }
+            } catch (error) {
+                console.error("Error:", error);
+                showStatus("❌ Terjadi kesalahan koneksi.", "text-red-600");
+            } finally {
+                // Kembalikan tombol ke semula
+                btnSimpan.disabled = false;
+                btnSimpan.innerText = "🚀 Simpan Transaksi";
+            }
+        });
+
+        function showStatus(text, textColor) {
+            statusMessage.innerText = text;
+            statusMessage.className = `mt-4 text-center text-sm font-medium ${textColor}`;
+        }
+    </script>
+</body>
+</html>
